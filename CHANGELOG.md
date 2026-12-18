@@ -20,6 +20,7 @@ the user. To release, rename that heading to the version and date
 - **Removed the Select multi-select button on iOS and iPadOS.** Home and Servers keep a cleaner navigation bar without batch selection controls on mobile.
 
 ### Fixed
+- **The ad hoc macOS preview opens without Sparkle.** The test copy uses a separate app identifier and skips automatic updates so macOS can load it without a signing team.
 - **The New button lines up with the search field on macOS.** The two controls now have the same height and a small gap between them.
 - **Returning to Tamio on iOS no longer reconnects every server from scratch.** Switching apps or entering background now pauses live-status polling without tearing down `MonitorSession` connections or wiping cached readings, and `sceneWillResignActive` (Control Center, Notification Center, Face ID) no longer stops live updates.
 - **iOS identities no longer show "Unknown Error" or an "Ungrouped" header.** Updated `RDIdentity.shortDescription()` to describe username-less SSH keys using `authDescription` (such as `Key pair · ed25519`) instead of falling back to `"Unknown Error"`, and hid the `"Ungrouped"` section header on iOS when an identity has no group.

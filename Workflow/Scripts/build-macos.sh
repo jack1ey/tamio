@@ -34,7 +34,18 @@ DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
 # the build the wait.
 bash "$ROOT_DIR/Workflow/Scripts/sparkle.sh"
 
+# Keep preview data separate and drop the unused Sparkle load command.
+preview_settings=()
+if [[ "$CODE_SIGN_IDENTITY" == "-" && "$CONFIGURATION" == Release ]]; then
+    preview_settings=(
+        'PRODUCT_BUNDLE_IDENTIFIER=sb.moe.tamio.preview'
+        'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) TAMIO_PREVIEW'
+        'OTHER_LDFLAGS=$(inherited) -Wl,-dead_strip_dylibs'
+    )
+fi
+
 xcodebuild \
+    ${preview_settings[@]+"${preview_settings[@]}"} \
     -workspace "$ROOT_DIR/App.xcworkspace" \
     -scheme Tamio \
     -configuration "$CONFIGURATION" \

@@ -13,6 +13,18 @@
 //
 
 import AppKit
+#if TAMIO_PREVIEW
+// An ad hoc build has no signing team to authenticate an embedded updater.
+extension Mac {
+    @MainActor static func startUpdater() {}
+    @MainActor static func checkForUpdates() {}
+    @MainActor static var canCheckForUpdates: Bool { false }
+    @MainActor static var automaticallyChecksForUpdates = false
+    @MainActor static var automaticallyDownloadsUpdates = false
+    @MainActor static var lastUpdateCheck: Date? { nil }
+    @MainActor static func setUpdateNotice(_: @escaping (String?) -> Void) {}
+}
+#else
 import Sparkle
 
 extension Mac {
@@ -90,3 +102,4 @@ extension UpdateReminders: SPUUpdaterDelegate {
         #endif
     }
 }
+#endif

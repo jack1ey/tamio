@@ -90,6 +90,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppStatusItem.shared.start()
         MenubarTool.shared.restore()
         MainWindow.show()
+        #if TAMIO_PREVIEW
+            if ProcessInfo.processInfo.environment["TAMIO_CHECK_TOOLBAR"] == "1" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    let window = MainWindowController.shared.window
+                    let views = window?.toolbar?.items.compactMap { $0.view } ?? []
+                    guard window?.isVisible == true,
+                          let host = views.compactMap({ $0 as? NSStackView }).first(where: { $0.arrangedSubviews.first is RXToolbarPrimaryButton }),
+                          let button = host.arrangedSubviews.first,
+                          let field = views.first(where: { $0 is RXAppKitSearchField })
+                    else {
+                        fatalError("Preview did not open the main toolbar")
+                    }
+                    let action = button.convert(button.bounds, to: nil)
+                    let search = field.convert(field.bounds, to: nil)
+                    NSLog("Preview toolbar button %@ search %@", NSStringFromRect(action), NSStringFromRect(search))
+                    precondition(action.height == RX.controlHeight && search.height == action.height)
+                    precondition(abs(action.midY - search.midY) <= 0.5 && search.minX - action.maxX >= RX.Space.s2)
+                    exit(0)
+                }
+            }
+        #endif
         #if DEBUG
             if ProcessInfo.processInfo.environment["TAMIO_PREVIEW_TERMINAL"] != nil,
                let command = SSHCommandReader(command: "ssh demo@203.0.113.10")

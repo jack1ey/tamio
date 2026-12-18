@@ -117,7 +117,20 @@ release_mac() {
     app="$stage/Tamio.app"
     rm -rf "$stage"
     mkdir -p "$stage"
+    if [[ "$identity" == "-" ]]; then
+        app="$stage/Tamio Preview.app"
+    fi
     ditto "$built" "$app"
+    if [[ "$identity" == "-" ]]; then
+        local libraries
+        libraries="$(otool -arch all -L "$app/Contents/MacOS/Tamio")"
+        if [[ "$libraries" == *Sparkle.framework* ]]; then
+            echo "Preview still requires Sparkle" >&2
+            exit 1
+        fi
+        # Discard the unused updater from the staging copy before signing.
+        rm -rf "$app/Contents/Frameworks/Sparkle.framework"
+    fi
 
     # The build's signature lets a debugger attach, which the notary service
     # refuses, and carries no secure timestamp. Signed again without the one
@@ -141,13 +154,19 @@ release_mac() {
         --entitlements "$entitlements" "$app"
     /usr/bin/codesign --verify --deep --strict --all-architectures "$app"
 
+    if [[ "$identity" == "-" && "${GITHUB_ACTIONS:-}" == true ]]; then
+        step "Mac: launch the signed preview on the runner"
+        TAMIO_CHECK_TOOLBAR=1 "$app/Contents/MacOS/Tamio"
+    fi
+
     step "Mac: making the disk image"
     local image="$OUTPUT_DIR/Tamio-$version.dmg"
+    [[ "$identity" != "-" ]] || image="$OUTPUT_DIR/Tamio-$version-preview.dmg"
     rm -f "$image"
     ln -s /Applications "$stage/Applications"
     hdiutil create -volname "Tamio $version" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$image" >/dev/null
     if [[ "$identity" == "-" ]]; then
-        printf 'Signed ad hoc: %s will not open on another Mac.\n' "$(basename "$image")"
+        printf 'Signed ad hoc: %s is a test build without Apple notarization.\n' "$(basename "$image")"
     else
         /usr/bin/codesign --force --sign "$identity" --timestamp "$image"
         notarize "$image"

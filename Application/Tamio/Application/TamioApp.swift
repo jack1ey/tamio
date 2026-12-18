@@ -107,6 +107,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     NSLog("Preview toolbar button %@ search %@", NSStringFromRect(action), NSStringFromRect(search))
                     precondition(action.height == RX.controlHeight && search.height == action.height)
                     precondition(abs(action.midY - search.midY) <= 0.5 && search.minX - action.maxX >= RX.Space.s2)
+                    if let folder = ProcessInfo.processInfo.environment["TAMIO_SNAPSHOT_DIR"], let window {
+                        self.snapshot(window, toolbar: action.union(search), directory: folder)
+                    }
                     exit(0)
                 }
             }
@@ -142,6 +145,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Bench.runIfRequested()
         #endif
     }
+
+    #if TAMIO_PREVIEW
+        // Capture only this process's preview window on a clean Mac runner.
+        private func snapshot(_ window: NSWindow, toolbar: NSRect, directory: String) {
+            let folder = URL(fileURLWithPath: directory)
+            let frame = window.contentView!.superview!
+            window.displayIfNeeded()
+            let bounds = frame.bounds
+            func save(_ image: CGImage, _ name: String) {
+                let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+                try! png.write(to: folder.appendingPathComponent(name + ".png"))
+                NSLog("Snapshot %@ %d x %d", name, image.width, image.height)
+            }
+            func saveWindow(_ image: CGImage, name: String) {
+                save(image, name)
+                let sx = CGFloat(image.width) / window.frame.width
+                let sy = CGFloat(image.height) / window.frame.height
+                let crop = CGRect(x: (toolbar.minX - 18) * sx, y: 0,
+                                  width: (window.frame.width - toolbar.minX + 18) * sx,
+                                  height: (window.frame.height - toolbar.minY + 14) * sy).integral
+                if let detail = image.cropping(to: crop) { save(detail, name + "-toolbar") }
+            }
+
+            // Match Bench.snapshot's window-only capture, without desktop or shadow.
+            typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+            if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+               let image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue()
+            {
+                saveWindow(image, name: "window")
+            }
+            // Also render AppKit's view tree when the runner has no compositor.
+            if let bitmap = frame.bitmapImageRepForCachingDisplay(in: bounds) {
+                frame.cacheDisplay(in: bounds, to: bitmap)
+                if let image = bitmap.cgImage { saveWindow(image, name: "appkit") }
+            }
+        }
+    #endif
 
     func applicationSupportsSecureRestorableState(_: NSApplication) -> Bool { true }
 

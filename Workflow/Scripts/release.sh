@@ -156,7 +156,14 @@ release_mac() {
 
     if [[ "$identity" == "-" && "${GITHUB_ACTIONS:-}" == true ]]; then
         step "Mac: launch the signed preview on the runner"
-        TAMIO_CHECK_TOOLBAR=1 "$app/Contents/MacOS/Tamio"
+        for theme in light dark; do
+            local folder="$stage/Screenshots/$theme"
+            mkdir -p "$folder"
+            TAMIO_SNAPSHOT_DIR="$folder" TAMIO_CHECK_TOOLBAR=1 "$app/Contents/MacOS/Tamio" \
+                -sb.moe.tamio.appearance "$theme" -AppleLanguages '(en)' -licenseAgreed YES
+            test -s "$folder/window.png" || test -s "$folder/appkit.png"
+        done
+        cp -R "$stage/Screenshots" "$OUTPUT_DIR/"
     fi
 
     step "Mac: making the disk image"

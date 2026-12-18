@@ -144,6 +144,14 @@ jobs:
           name: build-logs
           path: DerivedData/Release/*.log
 
+      - name: Save window and toolbar screenshots
+        if: env.IS_TAG != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tamio-UI
+          path: DerivedData/Release/Screenshots/
+          if-no-files-found: error
+
       - name: Keep the products
         uses: actions/upload-artifact@v4
         with:
